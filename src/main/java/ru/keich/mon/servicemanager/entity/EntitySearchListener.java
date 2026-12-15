@@ -10,6 +10,7 @@ import java.util.function.BiFunction;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
+import ru.keich.mon.servicemanager.query.Operator;
 
 import org.antlr.v4.runtime.tree.ParseTree;
 
@@ -79,6 +80,36 @@ public class EntitySearchListener extends KSearchBaseListener implements EntityS
 						.flatMap(Set::stream)
 						.collect(Collectors.toSet());
 			} 
+		}
+		
+		
+		if (field.isFields() && (
+		        QueryPredicate.isPattern(field.subName())
+		        || strValues.stream().anyMatch(str ->
+		            QueryPredicate.isPattern(str)
+		            && getPredicate.apply(field.name(), str)
+		                .getOperator() == Operator.EQ)
+		        )) {
+
+		    var keys = strValues.stream()
+		        .map(str -> {
+		            var condition = getPredicate.apply(field.name(), str);
+
+		            if (condition.getOperator() != Operator.EQ
+		                    && condition.getOperator() != Operator.CO) {
+		                throw new IllegalArgumentException(
+		                    "Unsupported mask operator");
+		            }
+
+		            return QueryPredicate.mask(
+		                field.subName(), condition);
+		        })
+		        .map(find::apply)
+		        .flatMap(Set::stream)
+		        .collect(Collectors.toSet());
+
+		    stack.push(fill.apply(keys));
+		    return;
 		}
 		final Stream<Object> values;
 		if(field.isFields()) {
@@ -215,7 +246,7 @@ public class EntitySearchListener extends KSearchBaseListener implements EntityS
 			} else if(EVENT.equalsIgnoreCase(name)) {
 				return new FieldName(ServiceType.EVENT, obj.getChild(2).getText(), null, false);
 			} if(Entity.FIELD_FIELDS.equalsIgnoreCase(name)) {
-				return new FieldName(serviceType, Entity.FIELD_FIELDS, subname.substring(1, subname.length() - 1), true);
+				return new FieldName(serviceType, Entity.FIELD_FIELDS, parseFieldName(subname), true);
 			}		
 		} else if(c == 5) {
 			ServiceType type;
@@ -225,10 +256,17 @@ public class EntitySearchListener extends KSearchBaseListener implements EntityS
 				type = ServiceType.EVENT;
 			}
 			var subname = obj.getChild(4).getText();
-			return new FieldName(type, Entity.FIELD_FIELDS, subname.substring(1, subname.length() - 1), true);
+			return new FieldName(type, Entity.FIELD_FIELDS, parseFieldName(subname), true);
 		}
 		throw new RuntimeException("Error parse fieldName");
 	}
+	
+	private String parseFieldName(String name) {
+	    if (name.startsWith("\"") || name.startsWith("'")) {
+	        return name.substring(1, name.length() - 1);
+	    }
+	    return name;
+	} 
 
 	private String pullString(ExprContext ctx, int idx) {
 		var value = ctx.getChild(idx).getText();

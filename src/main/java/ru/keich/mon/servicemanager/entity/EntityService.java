@@ -110,10 +110,9 @@ public abstract class EntityService<T extends Entity> {
 		metricUpdated = registry.counter(opr, metricTags.and(Tags.of(METRIC_NAME_OPERATION, METRIC_NAME_UPDATED)));
 		metricRemoved = registry.counter(opr, metricTags.and(Tags.of(METRIC_NAME_OPERATION, METRIC_NAME_REMOVED)));
 
-		registry.gauge(METRIC_NAME_PREFIX + METRIC_NAME_OBJECTS + METRIC_NAME_SIZE, metricTags, this, s -> s.getChachedMetrics().objectsSize());
-
+		registry.gauge(METRIC_NAME_PREFIX + METRIC_NAME_OBJECTS + METRIC_NAME_SIZE, metricTags, this,
+				s -> s.getChachedMetrics().objectsSize());
 	}
-	
 	protected void registerIndexMetrics() {
 		var indexSize = entityCache.getMetrics().indexSize();
 		var idxName = METRIC_NAME_PREFIX + METRIC_NAME_INDEX + "_" + METRIC_NAME_SIZE;
@@ -127,12 +126,11 @@ public abstract class EntityService<T extends Entity> {
 	protected Long getNextVersion() {
 		return incrementVersion.incrementAndGet();
 	}
-	
 	public Long getMaxVersion() {
 		return incrementVersion.get();
 	}
 
-	protected abstract void queueRead(QueueInfo info);	
+	protected abstract void queueRead(QueueInfo info);
 
 	public abstract void addOrUpdate(T entity);
 
@@ -147,10 +145,7 @@ public abstract class EntityService<T extends Entity> {
 	}
 
 	public List<T> deleteByIds(List<String> ids) {
-		return ids.stream()
-				.map(this::deleteById)
-				.filter(Optional::isPresent)
-				.map(Optional::get)
+		return ids.stream().map(this::deleteById).filter(Optional::isPresent).map(Optional::get)
 				.collect(Collectors.toList());
 	}
 
@@ -158,27 +153,24 @@ public abstract class EntityService<T extends Entity> {
 		var sourceIndex = entityCache.keySetIndexEq(Entity.FIELD_SOURCE, source);
 		var sourceKeyIndex = entityCache.keySetIndexEq(Entity.FIELD_SOURCEKEY, sourceKey);
 		sourceIndex.removeAll(sourceKeyIndex);
-		return sourceIndex.stream()
-				.map(this::deleteById)
-				.filter(Optional::isPresent)
-				.map(Optional::get)
+		return sourceIndex.stream().map(this::deleteById).filter(Optional::isPresent).map(Optional::get)
 				.collect(Collectors.toList());
 	}
 
-	@Value("${entity.delete.secondsold:30}") Long seconds;
+	@Value("${entity.delete.secondsold:30}")
+	Long seconds;
 
 	@Scheduled(fixedRateString = "${entity.delete.fixedrate:60}", timeUnit = TimeUnit.SECONDS)
 	public void deleteOldScheduled() {
 		var threshold = Instant.now().minusSeconds(seconds);
-		entityCache.keySetIndexGetBefore(Entity.FIELD_DELETEDON, threshold)
-				.forEach(id -> {
-					entityCache.computeIfPresent(id, (entityId, entity) -> {
-						if(entity.isDeleted() && threshold.isAfter(entity.getDeletedOn())) {
-							return null;
-						}
-						return entity;
-					});
-				});
+		entityCache.keySetIndexGetBefore(Entity.FIELD_DELETEDON, threshold).forEach(id -> {
+			entityCache.computeIfPresent(id, (entityId, entity) -> {
+				if (entity.isDeleted() && threshold.isAfter(entity.getDeletedOn())) {
+					return null;
+				}
+				return entity;
+			});
+		});
 	}
 
 	public Comparator<T> getSortComparator(QuerySort sort) {
@@ -203,12 +195,9 @@ public abstract class EntityService<T extends Entity> {
 			return e1.getVersion().compareTo(e2.getVersion()) * mult;
 		};
 	}
-	
 	protected abstract Stream<T> enrich(Stream<T> data, QueryParamsParser qp);
-	
-	public <R> R sortAndLimitEnrich(MultiValueMap<String, String> reqParam
-			,Function<QueryParamsParser, Stream<T>> supplier,
-			BiFunction<Stream<T>, QueryParamsParser, R> jsonFilter) {
+	public <R> R sortAndLimitEnrich(MultiValueMap<String, String> reqParam,
+			Function<QueryParamsParser, Stream<T>> supplier, BiFunction<Stream<T>, QueryParamsParser, R> jsonFilter) {
 		var qp = new QueryParamsParser(reqParam, this::fieldValueOf);
 		var stream = supplier.apply(qp);
 		stream = sortAndLimit(stream, qp.getSorts(), qp.getLimit());
@@ -217,12 +206,9 @@ public abstract class EntityService<T extends Entity> {
 	}
 
 	private Stream<T> sortAndLimit(Stream<T> data, List<QuerySort> sorts, long limit) {
-		if(!sorts.isEmpty()) {
-			var comparator = sorts.stream()
-					.sorted((s1, s2) -> s1.getOrder() - s2.getOrder())
-					.map(this::getSortComparator)
-					.reduce(Comparator::thenComparing)
-					.orElse((e1, e2) -> 0);
+		if (!sorts.isEmpty()) {
+			var comparator = sorts.stream().sorted((s1, s2) -> s1.getOrder() - s2.getOrder())
+					.map(this::getSortComparator).reduce(Comparator::thenComparing).orElse((e1, e2) -> 0);
 			data = data.sorted(comparator);
 		}
 		if (limit > 0) {
@@ -232,34 +218,27 @@ public abstract class EntityService<T extends Entity> {
 	}
 
 	public Stream<T> findByPredicates(List<QueryPredicate> predicates, Set<String> filterbyId) {
-		var opt = predicates.stream()
-				.map(this::find)
-				.reduce((result, el) -> { 
-					result.retainAll(el);
-					return result;
-				}).map(ids -> {
-					if(filterbyId.size() > 0) {
-						ids.retainAll(filterbyId);
-					}
-					return ids;
-				});
-		return opt.orElse(Collections.emptySet()).stream()
-				.map(this::findById)
-				.filter(Optional::isPresent)
+		var opt = predicates.stream().map(this::find).reduce((result, el) -> {
+			result.retainAll(el);
+			return result;
+		}).map(ids -> {
+			if (filterbyId.size() > 0) {
+				ids.retainAll(filterbyId);
+			}
+			return ids;
+		});
+		return opt.orElse(Collections.emptySet()).stream().map(this::findById).filter(Optional::isPresent)
 				.map(Optional::get);
 	}
-	
+
 	protected abstract EntitySearchResult<String> getEntitySearchResult(String search);
 
 	public Stream<T> findBySearch(String search, Set<String> filterbyId) {
 		var s = getEntitySearchResult(search).getResult();
-		if(filterbyId.size() > 0) {
+		if (filterbyId.size() > 0) {
 			s.retainAll(filterbyId);
 		}
-		return s.stream()
-				.map(this::findById)
-				.filter(Optional::isPresent)
-				.map(Optional::get);
+		return s.stream().map(this::findById).filter(Optional::isPresent).map(Optional::get);
 	}
 
 	@SuppressWarnings("rawtypes")
@@ -270,6 +249,7 @@ public abstract class EntityService<T extends Entity> {
 			switch (predicate.getOperator()) {
 			case EQ:
 				return entityCache.keySetIndexEq(fieldName, predicate.getValue());
+			case MASK:
 			case NE:
 			case CO:
 			case NC:
@@ -287,10 +267,11 @@ public abstract class EntityService<T extends Entity> {
 				return entityCache.keySetIndexGetAfterEqual(fieldName, predicate.getValue());
 			case ISNULL:
 				Set<String> eq;
-				if(Entity.FIELD_FIELDS.equals(fieldName)) {
+				if (Entity.FIELD_FIELDS.equals(fieldName)) {
 					var subName = predicate.getValue();
 					eq = entityCache.keySetIndexPredicate(fieldName, o -> {
-						if(((Map.Entry)o).getKey().equals(subName)) return true;
+						if (((Map.Entry) o).getKey().equals(subName))
+							return true;
 						return false;
 					});
 				} else {
@@ -303,10 +284,10 @@ public abstract class EntityService<T extends Entity> {
 				return new HashSet<>(0);
 			}
 		} else if (Entity.FIELD_ID.equals(fieldName)) {
-			if(predicate.getOperator() == Operator.EQ) {
+			if (predicate.getOperator() == Operator.EQ) {
 				var id = predicate.getValue();
 				var entity = entityCache.get(id);
-				if(entity != null) {
+				if (entity != null) {
 					return new HashSet<>(Collections.singletonList(entity.getId()));
 				}
 				return new HashSet<>(0);
@@ -319,7 +300,7 @@ public abstract class EntityService<T extends Entity> {
 	}
 
 	public Stream<T> find(QueryParamsParser qp, Set<String> filterbyId) {
-		if(qp.isHasSearch()) {
+		if (qp.isHasSearch()) {
 			return findBySearch(qp.getSearch(), filterbyId);
 		} else {
 			return findByPredicates(qp.getPredicates(), filterbyId);
@@ -327,7 +308,7 @@ public abstract class EntityService<T extends Entity> {
 	}
 
 	public Stream<T> find(QueryParamsParser qp) {
-		if(qp.isHasSearch()) {
+		if (qp.isHasSearch()) {
 			return findBySearch(qp.getSearch(), Collections.emptySet());
 		} else {
 			return findByPredicates(qp.getPredicates(), Collections.emptySet());
@@ -356,7 +337,6 @@ public abstract class EntityService<T extends Entity> {
 			updateMetricsLock.unlock();
 		}
 	}
-	
 	public Object fieldValueOf(String fieldName, String str) {
 		return Entity.fieldValueOf(fieldName, str);
 	}
