@@ -47,7 +47,7 @@ public class EntitySearchListener extends KSearchBaseListener implements EntityS
 		ITEM, EVENT
 	}
 	
-	public static record FieldName(ServiceType type, String name, String subName, boolean isFields) {}
+	public static record FieldName(ServiceType type, String name, String subName, boolean isFields, boolean isMask) {}
 
 	public EntitySearchListener(EventService eventService, ItemService itemService,ServiceType serviceType) {
 		this.eventService = eventService;
@@ -80,16 +80,25 @@ public class EntitySearchListener extends KSearchBaseListener implements EntityS
 						.collect(Collectors.toSet());
 			} 
 		}
-		final Stream<Object> values;
-		if(field.isFields()) {
-			values = strValues.stream().map(str -> {
-				if(str == null) return field.subName;
-				return Map.entry(field.subName, str);
-			});
+		final Stream<QueryPredicate> predicates;
+		if (field.isFields()) {
+			if (field.isMask()) {
+				predicates = strValues.stream()
+						.map(str -> QueryPredicate.mask(field.subName(), getPredicate.apply(field.name(), str)));
+			} else {
+				predicates = strValues.stream()
+						.map(str -> {
+							if (str == null)
+								return field.subName;
+							return Map.entry(field.subName, str);
+						})
+						.map(e -> getPredicate.apply(field.name, e));
+			}
 		} else {
-			values = strValues.stream().map(str -> fieldValueOf.apply(field.name, str));
-		}		
-		var keys = values.map(e -> getPredicate.apply(field.name, e))
+			predicates = strValues.stream()
+					.map(str -> getPredicate.apply(field.name, fieldValueOf.apply(field.name, str)));
+		}
+		var keys = predicates
 				.map(find::apply)
 				.flatMap(Set::stream)
 				.collect(Collectors.toSet());
@@ -206,16 +215,17 @@ public class EntitySearchListener extends KSearchBaseListener implements EntityS
 	private FieldName getFieldName(ParseTree obj) {
 		var c = obj.getChildCount();
 		if(c == 1) {
-			return new FieldName(serviceType, obj.getText(), null, false);
+			return new FieldName(serviceType, obj.getText(), null, false, false);
 		} else if(c == 3) {
 			var name = obj.getChild(0).getText();
 			var subname = obj.getChild(2).getText();
 			if(ITEM.equalsIgnoreCase(name)) {
-				return new FieldName(ServiceType.ITEM, obj.getChild(2).getText(), null, false);
+				return new FieldName(ServiceType.ITEM, obj.getChild(2).getText(), null, false, false);
 			} else if(EVENT.equalsIgnoreCase(name)) {
-				return new FieldName(ServiceType.EVENT, obj.getChild(2).getText(), null, false);
+				return new FieldName(ServiceType.EVENT, obj.getChild(2).getText(), null, false, false);
 			} if(Entity.FIELD_FIELDS.equalsIgnoreCase(name)) {
-				return new FieldName(serviceType, Entity.FIELD_FIELDS, subname.substring(1, subname.length() - 1), true);
+				var sep = obj.getChild(1).getText();
+				return new FieldName(serviceType, Entity.FIELD_FIELDS, parseFieldName(subname), true, "~".equals(sep));
 			}		
 		} else if(c == 5) {
 			ServiceType type;
@@ -225,10 +235,18 @@ public class EntitySearchListener extends KSearchBaseListener implements EntityS
 				type = ServiceType.EVENT;
 			}
 			var subname = obj.getChild(4).getText();
-			return new FieldName(type, Entity.FIELD_FIELDS, subname.substring(1, subname.length() - 1), true);
+			var sep = obj.getChild(3).getText();
+			return new FieldName(type, Entity.FIELD_FIELDS, parseFieldName(subname), true, "~".equals(sep));
 		}
 		throw new RuntimeException("Error parse fieldName");
 	}
+	
+	private String parseFieldName(String name) {
+	    if (name.startsWith("\"") || name.startsWith("'")) {
+	        return name.substring(1, name.length() - 1);
+	    }
+	    return name;
+	} 
 
 	private String pullString(ExprContext ctx, int idx) {
 		var value = ctx.getChild(idx).getText();

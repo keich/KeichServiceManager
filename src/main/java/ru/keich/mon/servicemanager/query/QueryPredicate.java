@@ -2,6 +2,9 @@ package ru.keich.mon.servicemanager.query;
 
 import java.util.Map.Entry;
 import java.util.function.Predicate;
+import java.util.regex.Pattern;
+
+import ru.keich.mon.servicemanager.entity.Entity;
 
 /*
  * Copyright 2025 the original author or authors.
@@ -20,7 +23,6 @@ import java.util.function.Predicate;
  */
 
 public class QueryPredicate implements QueryParam {
-	
 	final String name;
 	final Operator operator;
 	final Object value;
@@ -49,13 +51,27 @@ public class QueryPredicate implements QueryParam {
 	public Operator getOperator() {
 		return operator;
 	}
-	
 	public Predicate<Object> getPredicate() {
 		return predicate;
 	}
 
 	public static QueryPredicate equal(String name, Object value) {
 		return new QueryPredicate(name, Operator.EQ, value, v -> value.equals(v));
+	}
+
+	public static boolean isPattern(String value) {
+	    return value != null
+	        && (value.startsWith(".") || value.startsWith("~"));
+	}
+
+	@SuppressWarnings("rawtypes")
+	public static QueryPredicate mask(String mask, QueryPredicate condition) {
+		var regex = Pattern.compile(mask);
+		var predicate = condition.getPredicate();
+		return new QueryPredicate(Entity.FIELD_FIELDS, Operator.MASK, mask, obj -> {
+			var entry = (Entry) obj;
+			return regex.matcher(entry.getKey().toString()).matches() && predicate.test(entry.getValue());
+		});
 	}
 
 	public static QueryPredicate notEqual(String name, Object value) {
@@ -117,10 +133,9 @@ public class QueryPredicate implements QueryParam {
 	}
 
 	public static QueryPredicate notInclude(String name, Object value) {
-		final Predicate<Object> predicate =  v -> !v.toString().contains(value.toString());
+		final Predicate<Object> predicate = v -> !v.toString().contains(value.toString());
 		return new QueryPredicate(name, Operator.NI, value, predicate);
 	}
-	
 	public static QueryPredicate isNull(String name, Object value) {
 		return new QueryPredicate(name, Operator.ISNULL, value, (v) -> false);
 	}

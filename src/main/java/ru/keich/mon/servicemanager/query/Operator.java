@@ -17,7 +17,7 @@ package ru.keich.mon.servicemanager.query;
  */
 
 public enum Operator {
-	NE, EQ, LT, GT, GE, CO, NC, NI, ISNULL, ERROR, ALL, SORT, SORTDESC;
+	NE, EQ, LT, GT, GE, CO, NC, NI, ISNULL, ERROR, ALL, SORT, SORTDESC, MASK;
 
 	public static Operator fromString(String str) {
 		switch (str.toUpperCase()) {

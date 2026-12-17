@@ -818,6 +818,43 @@ public class SearchApiTest {
 		assertTrue(result.stream().filter(i -> id1.equals(i.getId())).findAny().isPresent());
 		assertEquals(0, result.stream().filter(i -> id2.equals(i.getId())).count());
 	}
+	
+	@Test
+	public void eventFieldsMask() {
+		var key = "eventFieldsMask";
+		var id1 = key + "_t1";
+		var id2 = key + "_t2";
+		var id3 = key + "_t3";
+		var events = new ArrayList<Event>();
+		var event = Event.Builder.getDefault(id1)
+				.node("name")
+				.source(ApiWrapper.PREFIX_SOURCE + key)
+				.sourceKey(ApiWrapper.PREFIX_SOURCEKEY + key)
+				.status(BaseStatus.WARNING)
+				.fields(Collections.singletonMap(key + "_name1", key + "_value1"))
+				.build();
+		events.add(event);
+		event = Event.Builder.getDefault(id2)
+				.node("name")
+				.source(ApiWrapper.PREFIX_SOURCE + key)
+				.sourceKey(ApiWrapper.PREFIX_SOURCEKEY + key)
+				.status(BaseStatus.WARNING)
+				.fields(Collections.singletonMap(key + "_name2", key + "_value1"))
+				.build();
+		events.add(event);
+		event = Event.Builder.getDefault(id3)
+				.node("name")
+				.source(ApiWrapper.PREFIX_SOURCE + key)
+				.sourceKey(ApiWrapper.PREFIX_SOURCEKEY + key)
+				.status(BaseStatus.WARNING)
+				.fields(Collections.singletonMap(key + "_name3", key + "_value2"))
+				.build();
+		events.add(event);
+		apiWrapper.eventAdd(events);
+		var result = apiWrapper.eventSearch("fields~\"" + key + "_name.*\" = \"" + key + "_value1\"");
+		assertEquals(2, result.size());
+		assertEquals(0, result.stream().filter(i -> id3.equals(i.getId())).count());
+	}
 
 	@Test
 	public void eventFromHistoryEqual() {
