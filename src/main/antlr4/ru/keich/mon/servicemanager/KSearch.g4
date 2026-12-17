@@ -36,7 +36,9 @@ expr_props
  : expr_props_fields
  | expr_field_type '.' expr_props_fields
  | FIELDS '.' STRING
+ | FIELDS '~' STRING
  | expr_field_type '.' FIELDS '.' STRING
+ | expr_field_type '.' FIELDS '~' STRING
  ;
  
 expr_field_type

@@ -3,8 +3,6 @@ package ru.keich.mon.servicemanager.query;
 import java.util.Map.Entry;
 import java.util.function.Predicate;
 import java.util.regex.Pattern;
-import java.util.stream.Collectors;
-import java.util.stream.Stream;
 
 import ru.keich.mon.servicemanager.entity.Entity;
 
@@ -66,42 +64,14 @@ public class QueryPredicate implements QueryParam {
 	        && (value.startsWith(".") || value.startsWith("~"));
 	}
 
-	private static Pattern compileMask(String mask) {
-	    if (mask.startsWith(".")) {
-	        return Pattern.compile(mask.substring(1));
-	    }
-
-	    if (mask.startsWith("~")) {
-	        return Pattern.compile(
-	            Stream.of(mask.substring(1).split("\\*", -1))
-	                .map(Pattern::quote)
-	                .collect(Collectors.joining(".*"))
-	        );
-	    }
-
-	    return Pattern.compile(Pattern.quote(mask));
-	}
-
-	public static QueryPredicate mask(
-	        String mask, QueryPredicate condition) {
-
-	    var regex = compileMask(mask);
-
-	    var valueRegex = condition.getOperator() == Operator.EQ
-	        && condition.getValue() instanceof String value
-	        && isPattern(value)
-	            ? compileMask(value)
-	            : null;
-
-	    return new QueryPredicate(
-	        Entity.FIELD_FIELDS, Operator.MASK, mask,
-	        obj -> obj instanceof Entry<?, ?> entry
-	            && regex.matcher(entry.getKey().toString()).matches()
-	            && entry.getValue() != null
-	            && (valueRegex != null
-	                ? valueRegex.matcher(entry.getValue().toString()).matches()
-	                : condition.getPredicate().test(entry.getValue()))
-	    );
+	@SuppressWarnings("rawtypes")
+	public static QueryPredicate mask(String mask, QueryPredicate condition) {
+		var regex = Pattern.compile(mask);
+		var predicate = condition.getPredicate();
+		return new QueryPredicate(Entity.FIELD_FIELDS, Operator.MASK, mask, obj -> {
+			var entry = (Entry) obj;
+			return regex.matcher(entry.getKey().toString()).matches() && predicate.test(entry.getValue());
+		});
 	}
 
 	public static QueryPredicate notEqual(String name, Object value) {
