@@ -113,6 +113,7 @@ public abstract class EntityService<T extends Entity> {
 		registry.gauge(METRIC_NAME_PREFIX + METRIC_NAME_OBJECTS + METRIC_NAME_SIZE, metricTags, this,
 				s -> s.getChachedMetrics().objectsSize());
 	}
+
 	protected void registerIndexMetrics() {
 		var indexSize = entityCache.getMetrics().indexSize();
 		var idxName = METRIC_NAME_PREFIX + METRIC_NAME_INDEX + "_" + METRIC_NAME_SIZE;
@@ -126,6 +127,7 @@ public abstract class EntityService<T extends Entity> {
 	protected Long getNextVersion() {
 		return incrementVersion.incrementAndGet();
 	}
+
 	public Long getMaxVersion() {
 		return incrementVersion.get();
 	}
@@ -145,7 +147,10 @@ public abstract class EntityService<T extends Entity> {
 	}
 
 	public List<T> deleteByIds(List<String> ids) {
-		return ids.stream().map(this::deleteById).filter(Optional::isPresent).map(Optional::get)
+		return ids.stream()
+				.map(this::deleteById)
+				.filter(Optional::isPresent)
+				.map(Optional::get)
 				.collect(Collectors.toList());
 	}
 
@@ -195,7 +200,9 @@ public abstract class EntityService<T extends Entity> {
 			return e1.getVersion().compareTo(e2.getVersion()) * mult;
 		};
 	}
+
 	protected abstract Stream<T> enrich(Stream<T> data, QueryParamsParser qp);
+
 	public <R> R sortAndLimitEnrich(MultiValueMap<String, String> reqParam,
 			Function<QueryParamsParser, Stream<T>> supplier, BiFunction<Stream<T>, QueryParamsParser, R> jsonFilter) {
 		var qp = new QueryParamsParser(reqParam, this::fieldValueOf);
@@ -207,8 +214,11 @@ public abstract class EntityService<T extends Entity> {
 
 	private Stream<T> sortAndLimit(Stream<T> data, List<QuerySort> sorts, long limit) {
 		if (!sorts.isEmpty()) {
-			var comparator = sorts.stream().sorted((s1, s2) -> s1.getOrder() - s2.getOrder())
-					.map(this::getSortComparator).reduce(Comparator::thenComparing).orElse((e1, e2) -> 0);
+			var comparator = sorts.stream()
+					.sorted((s1, s2) -> s1.getOrder() - s2.getOrder())
+					.map(this::getSortComparator)
+					.reduce(Comparator::thenComparing)
+					.orElse((e1, e2) -> 0);
 			data = data.sorted(comparator);
 		}
 		if (limit > 0) {
@@ -218,15 +228,17 @@ public abstract class EntityService<T extends Entity> {
 	}
 
 	public Stream<T> findByPredicates(List<QueryPredicate> predicates, Set<String> filterbyId) {
-		var opt = predicates.stream().map(this::find).reduce((result, el) -> {
-			result.retainAll(el);
-			return result;
-		}).map(ids -> {
-			if (filterbyId.size() > 0) {
-				ids.retainAll(filterbyId);
-			}
-			return ids;
-		});
+		var opt = predicates.stream()
+				.map(this::find)
+				.reduce((result, el) -> {
+					result.retainAll(el);
+					return result;
+				}).map(ids -> {
+					if (filterbyId.size() > 0) {
+						ids.retainAll(filterbyId);
+					}
+					return ids;
+				});
 		return opt.orElse(Collections.emptySet()).stream().map(this::findById).filter(Optional::isPresent)
 				.map(Optional::get);
 	}
@@ -270,8 +282,9 @@ public abstract class EntityService<T extends Entity> {
 				if (Entity.FIELD_FIELDS.equals(fieldName)) {
 					var subName = predicate.getValue();
 					eq = entityCache.keySetIndexPredicate(fieldName, o -> {
-						if (((Map.Entry) o).getKey().equals(subName))
+						if (((Map.Entry) o).getKey().equals(subName)) {
 							return true;
+						}
 						return false;
 					});
 				} else {
