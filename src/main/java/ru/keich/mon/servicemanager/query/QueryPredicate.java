@@ -77,7 +77,7 @@ public class QueryPredicate implements QueryParam {
 	@SuppressWarnings("rawtypes")
 	public static QueryPredicate notEqual(String name, Object value) {
 		final Predicate<Object> predicate;
-		if(Entity.FIELD_FIELDS.equals(name)) {
+		if (Entity.FIELD_FIELDS.equals(name)) {
 			var entry2 = (Entry) value;
 			predicate = (o) -> {
 				var entry1 = (Entry) o;
@@ -113,10 +113,10 @@ public class QueryPredicate implements QueryParam {
 	@SuppressWarnings("rawtypes")
 	public static QueryPredicate contain(String name, Object value) {
 		final Predicate<Object> predicate;
-		if (value instanceof Entry) {
+		if (Entity.FIELD_FIELDS.equals(name)) {
+			var entry2 = (Entry) value;
 			predicate = (o) -> {
 				var entry1 = (Entry) o;
-				var entry2 = (Entry) value;
 				if (entry1.getKey().equals(entry2.getKey())) {
 					return entry1.getValue().toString().contains(entry2.getValue().toString());
 				}
@@ -131,10 +131,10 @@ public class QueryPredicate implements QueryParam {
 	@SuppressWarnings("rawtypes")
 	public static QueryPredicate notContain(String name, Object value) {
 		final Predicate<Object> predicate;
-		if (value instanceof Entry) {
+		if (Entity.FIELD_FIELDS.equals(name)) {
+			var entry2 = (Entry) value;
 			predicate = (o) -> {
 				var entry1 = (Entry) o;
-				var entry2 = (Entry) value;
 				if (entry1.getKey().equals(entry2.getKey())) {
 					return !entry1.getValue().toString().contains(entry2.getValue().toString());
 				}
