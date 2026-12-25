@@ -316,6 +316,34 @@ public class SearchApiTest {
 		assertTrue(result.stream().filter(i -> id1.equals(i.getId())).findAny().isPresent());
 		assertEquals(0, result.stream().filter(i -> id2.equals(i.getId())).count());
 	}
+	
+	@Test
+	public void itemFieldsNotEqual() {
+		var key = "itemFieldsNotEqual";
+		apiWrapper.addItems(10, key);
+		var id1 = key + "_t1";
+		var id2 = key + "_t2";
+		var items = new ArrayList<Item>();
+		var item = Item.Builder.getDefault(id1)
+				.name("name")
+				.source(ApiWrapper.PREFIX_SOURCE + key)
+				.sourceKey(ApiWrapper.PREFIX_SOURCEKEY + key)
+				.fields(Collections.singletonMap(key + "_name", key + "_value"))
+				.build();
+		items.add(item);
+		item = Item.Builder.getDefault(id2)
+				.name("name")
+				.source("src_"  + key)
+				.sourceKey("src_key_" + key)
+				.fields(Collections.singletonMap(key + "_name", key + "_value1"))
+				.build();
+		items.add(item);
+		apiWrapper.itemAdd(items);
+		var result = apiWrapper.itemSearch("fields.\"" + key + "_name\" != \"" + key + "_value\" AND source = \"src_" + key + "\"");
+		//var result = apiWrapper.itemSearch("fields.\"" + key + "_name\" != \"" + key + "_value\"");
+		assertTrue(result.stream().filter(i -> id2.equals(i.getId())).findAny().isPresent());
+		assertEquals(0, result.stream().filter(i -> id1.equals(i.getId())).count());
+	}
 
 	@Test
 	public void itemFromHistoryEqual() {

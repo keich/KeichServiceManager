@@ -74,8 +74,22 @@ public class QueryPredicate implements QueryParam {
 		});
 	}
 
+	@SuppressWarnings("rawtypes")
 	public static QueryPredicate notEqual(String name, Object value) {
-		return new QueryPredicate(name, Operator.NE, value, v -> !value.equals(v));
+		final Predicate<Object> predicate;
+		if(Entity.FIELD_FIELDS.equals(name)) {
+			var entry2 = (Entry) value;
+			predicate = (o) -> {
+				var entry1 = (Entry) o;
+				if (entry1.getKey().equals(entry2.getKey())) {
+					return !entry1.getValue().equals(entry2.getValue());
+				}
+				return false;
+			};
+		} else {
+			predicate = (v) -> !value.equals(v);
+		}
+		return new QueryPredicate(name, Operator.NE, value, predicate);
 	}
 
 	@SuppressWarnings({ "unchecked", "rawtypes" })
