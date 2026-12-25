@@ -150,8 +150,22 @@ public class QueryPredicate implements QueryParam {
 		final Predicate<Object> predicate = v -> !v.toString().contains(value.toString());
 		return new QueryPredicate(name, Operator.NI, value, predicate);
 	}
+
+	@SuppressWarnings("rawtypes")
 	public static QueryPredicate isNull(String name, Object value) {
-		return new QueryPredicate(name, Operator.ISNULL, value, (v) -> false);
+		final Predicate<Object> predicate;
+		if (Entity.FIELD_FIELDS.equals(name)) {
+			predicate = (o) -> {
+				var entry1 = (Entry) o;
+				if (entry1.getKey().equals(value)) {
+					return true;
+				}
+				return false;
+			};
+		} else {
+			predicate = (v) -> false;
+		}
+		return new QueryPredicate(name, Operator.ISNULL, value, predicate);
 	}
 
 	@Override

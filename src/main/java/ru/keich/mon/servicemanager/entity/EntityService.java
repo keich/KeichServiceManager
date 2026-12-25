@@ -253,7 +253,6 @@ public abstract class EntityService<T extends Entity> {
 		return s.stream().map(this::findById).filter(Optional::isPresent).map(Optional::get);
 	}
 
-	@SuppressWarnings("rawtypes")
 	public Set<String> find(QueryPredicate predicate) {
 		var fieldName = predicate.getName();
 		var indexNames = entityCache.getIndexNames();
@@ -280,13 +279,7 @@ public abstract class EntityService<T extends Entity> {
 			case ISNULL:
 				Set<String> eq;
 				if (Entity.FIELD_FIELDS.equals(fieldName)) {
-					var subName = predicate.getValue();
-					eq = entityCache.keySetIndexPredicate(fieldName, o -> {
-						if (((Map.Entry) o).getKey().equals(subName)) {
-							return true;
-						}
-						return false;
-					});
+					eq = entityCache.keySetIndexPredicate(fieldName, predicate.getPredicate());
 				} else {
 					eq = entityCache.keySetIndexAll(fieldName);
 				}
