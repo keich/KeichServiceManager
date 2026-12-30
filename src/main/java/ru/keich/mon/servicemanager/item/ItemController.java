@@ -3,7 +3,7 @@ package ru.keich.mon.servicemanager.item;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
-import java.util.stream.Stream;
+import java.util.Set;
 
 import org.springframework.http.ResponseEntity;
 import org.springframework.util.MultiValueMap;
@@ -20,7 +20,6 @@ import org.springframework.web.bind.annotation.RestController;
 import lombok.extern.java.Log;
 import ru.keich.mon.servicemanager.entity.EntityController;
 import ru.keich.mon.servicemanager.entity.EntitySchema;
-import ru.keich.mon.servicemanager.event.Event;
 import ru.keich.mon.servicemanager.event.EventService;
 
 /*
@@ -86,11 +85,7 @@ public class ItemController extends EntityController<Item> {
 			return ResponseEntity.notFound().build();
 		}
 		var chindrenIds = opt.get().getChildrenIds();
-		return itemService.sortAndLimitEnrich(reqParam, qp -> {
-			if(chindrenIds.size() == 0) return Stream.empty();
-			if(!qp.isHasPredicates() && !qp.isHasSearch()) return itemService.findByIds(chindrenIds).stream().filter(Item::isNotDeleted);
-			return itemService.find(qp, chindrenIds).filter(Item::isNotDeleted);
-		}, (s, qp) -> applyFilter(s.toList(), qp, maxVersion));
+		return itemService.sortAndLimitEnrich(reqParam, qp -> itemService.findByIds(chindrenIds, qp), (s, qp) -> applyFilter(s.toList(), qp, maxVersion));
 	}
 
 	@GetMapping(value = "/item/{id}/parents", produces = "application/json")
@@ -102,11 +97,7 @@ public class ItemController extends EntityController<Item> {
 			return ResponseEntity.notFound().build();
 		}
 		var parentIds =itemService.findParentIds(opt.get());
-		return itemService.sortAndLimitEnrich(reqParam, qp -> {
-			if(parentIds.size() == 0) return Stream.empty();
-			if(!qp.isHasPredicates() && !qp.isHasSearch()) return itemService.findByIds(parentIds).stream().filter(Item::isNotDeleted);
-			return itemService.find(qp, parentIds).filter(Item::isNotDeleted);
-		}, (s, qp) -> applyFilter(s.toList(), qp, maxVersion));
+		return itemService.sortAndLimitEnrich(reqParam, qp -> itemService.findByIds(parentIds, qp), (s, qp) -> applyFilter(s.toList(), qp, maxVersion));
 	}
 
 	@Override
@@ -120,14 +111,8 @@ public class ItemController extends EntityController<Item> {
 	@CrossOrigin(origins = "*")
 	public ResponseEntity<String> findAllEventsById(@PathVariable String id, @RequestParam MultiValueMap<String, String> reqParam) {
 		var maxVersion = itemService.getMaxVersion();
-		return eventService.sortAndLimitEnrich(reqParam, qp -> { 
-			var eventIds = itemService.findAllEventIdsById(id);
-			if(eventIds.size() == 0) return Stream.empty();
-			if(!qp.isHasPredicates() && !qp.isHasSearch()) return eventService.findByIds(eventIds).stream().filter(Event::isNotDeleted);
-			return eventService.find(qp, eventIds).filter(Event::isNotDeleted);
-		}, (s, qp) -> {
-			return applyFilter(s.toList(), qp, maxVersion);
-		});
+		var eventIds = itemService.findAllEventIdsById(id);
+		return eventService.sortAndLimitEnrich(reqParam, qp -> eventService.findByIds(eventIds, qp), (s, qp) -> applyFilter(s.toList(), qp, maxVersion));
 	}
 
 	@GetMapping(value = "/item/{id}/tree", produces = "application/json")
@@ -135,7 +120,7 @@ public class ItemController extends EntityController<Item> {
 	// TODO rename children/tree
 	public ResponseEntity<String> getTree(@PathVariable String id, @RequestParam MultiValueMap<String, String> reqParam) {
 		var maxVersion = itemService.getMaxVersion();
-		return itemService.sortAndLimitEnrich(reqParam, qp -> itemService.findById(id).stream(), (s, qp) -> {
+		return itemService.sortAndLimitEnrich(reqParam, qp -> itemService.findByIds(Set.of(id)), (s, qp) -> {
 			qp.addPropertyIfNotEmpty(QUERY_CHILDREN);
 			return s.findFirst()
 					.map(parent -> setChildren(parent, new HashSet<String>()))
@@ -164,7 +149,7 @@ public class ItemController extends EntityController<Item> {
 	@CrossOrigin(origins = "*")
 	ResponseEntity<String> findParentsTreeById(@PathVariable String id, @RequestParam MultiValueMap<String, String> reqParam) {
 		var maxVersion = itemService.getMaxVersion();
-		return itemService.sortAndLimitEnrich(reqParam, qp -> itemService.findById(id).stream(), (s, qp) -> {
+		return itemService.sortAndLimitEnrich(reqParam, qp -> itemService.findByIds(Set.of(id)), (s, qp) -> {
 			qp.addPropertyIfNotEmpty(QUERY_PARENTS);
 			return s.findFirst()
 					.map(parent -> setParents(parent, new HashSet<String>()))

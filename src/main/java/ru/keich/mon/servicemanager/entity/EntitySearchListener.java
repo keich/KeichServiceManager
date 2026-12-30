@@ -61,7 +61,7 @@ public class EntitySearchListener extends KSearchBaseListener implements EntityS
 		Function<Set<String>, Set<String>> fill = Function.identity();
 		if(field.type == ServiceType.ITEM) {
 			fieldValueOf = itemService::fieldValueOf;
-			find = itemService::find;
+			find = itemService::findIds;
 			if(serviceType == ServiceType.EVENT) {
 				fill = s -> itemService.findByIds(s).stream()
 						.map(Item::getEventsStatus)
@@ -71,7 +71,7 @@ public class EntitySearchListener extends KSearchBaseListener implements EntityS
 			} 
 		} else {
 			fieldValueOf = eventService::fieldValueOf;
-			find = eventService::find;
+			find = eventService::findIds;
 			if(serviceType == ServiceType.ITEM) {
 				fill = s -> eventService.findByIds(s)
 						.stream()

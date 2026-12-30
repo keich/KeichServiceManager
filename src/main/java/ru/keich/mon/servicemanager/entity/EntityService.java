@@ -204,9 +204,9 @@ public abstract class EntityService<T extends Entity> {
 	protected abstract Stream<T> enrich(Stream<T> data, QueryParamsParser qp);
 
 	public <R> R sortAndLimitEnrich(MultiValueMap<String, String> reqParam,
-			Function<QueryParamsParser, Stream<T>> supplier, BiFunction<Stream<T>, QueryParamsParser, R> jsonFilter) {
+			Function<QueryParamsParser, List<T>> supplier, BiFunction<Stream<T>, QueryParamsParser, R> jsonFilter) {
 		var qp = new QueryParamsParser(reqParam, this::fieldValueOf);
-		var stream = supplier.apply(qp);
+		var stream = supplier.apply(qp).stream();
 		stream = sortAndLimit(stream, qp.getSorts(), qp.getLimit());
 		stream = enrich(stream, qp);
 		return jsonFilter.apply(stream, qp);
@@ -227,33 +227,18 @@ public abstract class EntityService<T extends Entity> {
 		return data;
 	}
 
-	public Stream<T> findByPredicates(List<QueryPredicate> predicates, Set<String> filterbyId) {
-		var opt = predicates.stream()
-				.map(this::find)
+	protected abstract EntitySearchResult<String> getEntitySearchResult(String search);
+
+	public Set<String> findIds(List<QueryPredicate> predicates) {
+		return predicates.stream()
+				.map(this::findIds)
 				.reduce((result, el) -> {
 					result.retainAll(el);
 					return result;
-				}).map(ids -> {
-					if (filterbyId.size() > 0) {
-						ids.retainAll(filterbyId);
-					}
-					return ids;
-				});
-		return opt.orElse(Collections.emptySet()).stream().map(this::findById).filter(Optional::isPresent)
-				.map(Optional::get);
+				}).orElseGet(() -> Collections.emptySet());
 	}
 
-	protected abstract EntitySearchResult<String> getEntitySearchResult(String search);
-
-	public Stream<T> findBySearch(String search, Set<String> filterbyId) {
-		var s = getEntitySearchResult(search).getResult();
-		if (filterbyId.size() > 0) {
-			s.retainAll(filterbyId);
-		}
-		return s.stream().map(this::findById).filter(Optional::isPresent).map(Optional::get);
-	}
-
-	public Set<String> find(QueryPredicate predicate) {
+	public Set<String> findIds(QueryPredicate predicate) {
 		var fieldName = predicate.getName();
 		var indexNames = entityCache.getIndexNames();
 		if (indexNames.contains(fieldName)) {
@@ -305,20 +290,22 @@ public abstract class EntityService<T extends Entity> {
 		return new HashSet<>(0);
 	}
 
-	public Stream<T> find(QueryParamsParser qp, Set<String> filterbyId) {
-		if (qp.isHasSearch()) {
-			return findBySearch(qp.getSearch(), filterbyId);
-		} else {
-			return findByPredicates(qp.getPredicates(), filterbyId);
-		}
+	private Set<String> findIds(QueryParamsParser qp) {
+		return qp.isHasSearch() ? getEntitySearchResult(qp.getSearch()).getResult() : findIds(qp.getPredicates());
 	}
 
-	public Stream<T> find(QueryParamsParser qp) {
-		if (qp.isHasSearch()) {
-			return findBySearch(qp.getSearch(), Collections.emptySet());
-		} else {
-			return findByPredicates(qp.getPredicates(), Collections.emptySet());
+	public List<T> findByIds(Set<String> ids, QueryParamsParser qp) {
+		if (ids.isEmpty()) {
+			return Collections.emptyList();
 		}
+		if (qp.isHasPredicates() || qp.isHasSearch()) {
+			ids.retainAll(findIds(qp));
+		}
+		return findByIds(ids);
+	}
+
+	public List<T> find(QueryParamsParser qp) {
+		return findByIds(findIds(qp));
 	}
 
 	@Scheduled(fixedRateString = "5", timeUnit = TimeUnit.SECONDS)

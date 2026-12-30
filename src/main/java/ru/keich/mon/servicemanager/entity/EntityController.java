@@ -75,7 +75,7 @@ public class EntityController<T extends Entity> {
 
 	public ResponseEntity<String> findById(String id, MultiValueMap<String, String> reqParam) {
 		var maxVersion = entityService.getMaxVersion();
-		return entityService.sortAndLimitEnrich(reqParam, qp -> entityService.findById(id).stream(), (s, qp) -> { 
+		return entityService.sortAndLimitEnrich(reqParam, qp -> entityService.findByIds(Set.of(id)), (s, qp) -> { 
 			var opt = s.findFirst();
 			if(opt.isEmpty()) {
 				return ResponseEntity.notFound().build();
